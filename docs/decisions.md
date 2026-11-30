@@ -192,3 +192,7 @@ Dated one-line entries: what was decided and why. Newest last. Add one whenever 
 ## 2026-11-25: markers on the two-sided band
 
 - **The finished steps carry a check and the current one a dot**: the user chose them with the band split in two sides (the phase status on the left, the steps on the right), where colour alone no longer told the steps apart at a glance. This replaces "no done markers" in the 2026-11-23 band entry; the colours stay theme names.
+
+## 2026-11-30: ask before entering a worktree
+
+- **CLAUDE.md asks whether to use a worktree instead of always entering one**: some tasks do not need one, and entering it by default cost a step each time. Claude recommends an answer and asks once per session. warden's dialog before an edit in a main checkout is unchanged, so the guard still fails closed; after "current checkout", its "allow this checkout for this session" answer covers the rest of the session.
