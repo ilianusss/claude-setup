@@ -49,7 +49,7 @@ Everything else in `~/.claude` is Claude Code's runtime data, kept out of git by
 | Nothing is pushed, deployed or discarded without asking | CLAUDE.md, Safety | `warden` asks for the risky commands, force pushes and `rm -rf`; `/safety` lifts the infra, publish and force-push asks for one session. No settings rule backs it: `settings.json` holds no `ask` or `allow` rules, so the rest is on the prose |
 | No em dash | CLAUDE.md, Writing | `warden`: refuses edits, notebook cells, commit messages and GitHub text that add one; rewrites replies; flags the ones a shell command added, from the git diff at the end of the turn |
 | No weakened test | CLAUDE.md, How to work; `writing-tests-first` | `warden`: a note on each test edit, a follow-up at the end of a turn for shell changes |
-| Changes happen in a worktree, not in a repo's main checkout | CLAUDE.md, How to work | `warden`: a person-only dialog before an edit in a main checkout, the same dialog after a shell command that changed files there; `workflow`: `/workflow new` creates a worktree |
+| Claude asks before changing files whether to work in a worktree or the main checkout | CLAUDE.md, How to work | `warden`: a person-only dialog before an edit in a main checkout, the same dialog after a shell command that changed files there; `workflow`: `/workflow new` creates a worktree |
 | Tests stay apart from the implementation | `writing-tests-first`, the build phase | `workflow`: the test lock |
 | A phase stays in its lane | Phase instructions | `workflow`: each phase's write scope, refused on Edit and Write, noted when a shell command changes a file outside it |
 | Gates and unlocks are the user's | Phase instructions | `workflow`: `$.ui.ask` dialogs only a person can answer |
