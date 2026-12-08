@@ -193,6 +193,10 @@ Dated one-line entries: what was decided and why. Newest last. Add one whenever 
 
 - **The finished steps carry a check and the current one a dot**: the user chose them with the band split in two sides (the phase status on the left, the steps on the right), where colour alone no longer told the steps apart at a glance. This replaces "no done markers" in the 2026-11-23 band entry; the colours stay theme names.
 
+## 2026-11-30: ask before entering a worktree
+
+- **CLAUDE.md asks whether to use a worktree instead of always entering one**: some tasks do not need one, and entering it by default cost a step each time. Claude recommends an answer and asks once per session. warden's dialog before an edit in a main checkout is unchanged, so the guard still fails closed; after "current checkout", its "allow this checkout for this session" answer covers the rest of the session.
+
 ## 2026-12-08: personal stats
 
 - **The usage logs and dashboard of the zb meta repo were ported to `stats/`, for this `~/.claude` only**: the zb hooks fire only in zb sessions, which run under `~/.claude-team`. One person, so no members, team tables, review matrix or plugin chart; "Palmarès" became Records; the periods are the current week (Monday to Sunday), month, year and all time; a repo filter replaces the member filter.
