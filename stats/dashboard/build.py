@@ -238,7 +238,8 @@ def main() -> None:
     pull_requests, logins, synced = forge_data(github, gitlab)
     logged = logged_repos(skills, sessions)
     pull_requests = only_logged(pull_requests, logged)
-    commits = only_logged(git_log.my_commits([item["root"] for item in [*skills, *sessions] if item.get("root")]), logged)
+    roots = [item["root"] for item in [*skills, *sessions] if item.get("root")]
+    commits = only_logged(git_log.my_commits(roots, logins.get(github_sync.HOST)), logged)
     write_page(
         {
             "generatedAt": now.isoformat(),

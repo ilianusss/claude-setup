@@ -5,7 +5,7 @@ from support import git, init_repo, load, temporary_directory
 git_log = load("git_log")
 
 
-def commit(repo, name, content, email="me@example.com", date="2026-12-01T10:00:00+00:00", binary=False):
+def commit(repo, name, content, email="me@example.com", date="2026-12-01T10:00:00+00:00", binary=False, author="Me"):
     path = repo / name
     if binary:
         path.write_bytes(content)
@@ -15,6 +15,7 @@ def commit(repo, name, content, email="me@example.com", date="2026-12-01T10:00:0
     git(
         repo,
         "-c", f"user.email={email}",
+        "-c", f"user.name={author}",
         "commit", "-qm", f"change {name}",
         f"--date={date}",
     )
@@ -46,7 +47,24 @@ class MyCommitsTest(unittest.TestCase):
 
     def test_leaves_out_commits_by_someone_else(self):
         commit(self.repo, "a.txt", "one\n")
-        commit(self.repo, "b.txt", "two\n", email="other@example.com")
+        commit(self.repo, "b.txt", "two\n", email="other@example.com", author="Other")
+
+        self.assertEqual(len(self.commits()), 1)
+
+    def test_counts_commits_claude_wrote_from_claude_ai_code(self):
+        commit(self.repo, "a.txt", "one\n", author="Claude", email="noreply@anthropic.com")
+
+        self.assertEqual(len(self.commits()), 1)
+
+    def test_counts_commits_made_on_github_under_my_login(self):
+        commit(self.repo, "a.txt", "one\n", email="123+me@users.noreply.github.com")
+        commit(self.repo, "b.txt", "two\n", email="me@users.noreply.github.com")
+        commit(self.repo, "c.txt", "three\n", email="456+notme@users.noreply.github.com", author="Not Me")
+
+        self.assertEqual(len(git_log.my_commits([str(self.repo)], github_login="Me")), 2)
+
+    def test_counts_commits_under_my_name_from_a_misconfigured_email(self):
+        commit(self.repo, "a.txt", "one\n", email="me@laptop.home")
 
         self.assertEqual(len(self.commits()), 1)
 
