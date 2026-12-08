@@ -191,6 +191,16 @@
         <details class="data"><summary>Show the data</summary><div id="claude-models-table"></div></details>
       </section>
 
+      <section class="card">
+        <h2>Tokens and cache</h2>
+        <p class="muted">A re-cache is a reply, after the first of a session, that wrote at least half its context to the prompt cache again: the cache had expired (the main conversation caches for one hour) or the context changed (a compaction, a model switch). Costs are estimates at each model's API prices; sessions logged before this tracking have no context or re-cache measure.</p>
+        <div class="tiles" id="claude-cache-tiles"></div>
+        <div class="row split-row">
+          <div><h3>Estimated cost by token type</h3><div id="claude-token-costs"></div></div>
+          <div><h3>Re-caches by idle time before them</h3><div id="claude-recache-idle"></div></div>
+        </div>
+      </section>
+
       <div class="row three">
         <section class="card">
           <h2>Tools</h2>

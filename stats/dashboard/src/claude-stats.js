@@ -42,6 +42,9 @@ const ClaudeStats = (() => {
       linesRemoved: raw.lines_removed ?? null,
       tools: raw.tools ?? {},
       subagents: raw.subagents ?? {},
+      cacheWrites: raw.cache_writes ?? {},
+      context: raw.context ?? null,
+      recaches: (raw.recaches ?? []).map((recache) => ({ ...recache, date: new Date(recache.ts) })),
     };
   }
 
@@ -138,6 +141,94 @@ const ClaudeStats = (() => {
     };
   }
 
+  const MTOK = 1000000;
+  const FIVE_MINUTES_S = 5 * 60;
+  const ONE_HOUR_S = 3600;
+  // Per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing (December 2026).
+  // Haiku 5.5 is priced at its rate for prompts up to 100,000 tokens.
+  const PRICES = {
+    "claude-fable-5-2": { input: 8, write5m: 10, write1h: 16, read: 0.2, output: 40 },
+    "claude-opus-5-5": { input: 4, write5m: 5, write1h: 8, read: 0.2, output: 20 },
+    "claude-opus-5": { input: 5, write5m: 6.25, write1h: 10, read: 0.5, output: 25 },
+    "claude-sonnet-5-5": { input: 2, write5m: 2.5, write1h: 4, read: 0.1, output: 10 },
+    "claude-sonnet-5": { input: 2, write5m: 2.5, write1h: 4, read: 0.2, output: 10 },
+    "claude-haiku-5-5": { input: 0.1, write5m: 0.125, write1h: 0.2, read: 0.01, output: 0.5 },
+    "claude-haiku-4-5": { input: 1, write5m: 1.25, write1h: 2, read: 0.1, output: 5 },
+  };
+  const PRICED_MODELS = Object.keys(PRICES).sort((a, b) => b.length - a.length);
+
+  function priceOf(model) {
+    const known = PRICED_MODELS.find((prefix) => model === prefix || model.startsWith(`${prefix}-`));
+    return known ? PRICES[known] : null;
+  }
+
+  function tokenCosts(sessions) {
+    const costs = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+    let unpricedTokens = 0;
+    for (const session of sessions) {
+      for (const [model, tokens] of session.tokensByModel) {
+        const price = priceOf(model);
+        if (!price) {
+          unpricedTokens += tokens.total;
+          continue;
+        }
+        const split = session.cacheWrites[model] ?? {};
+        const fiveMinutes = split["5m"] ?? 0;
+        const oneHour = split["1h"] ?? 0;
+        const unsplit = Math.max(0, tokens.cacheCreation - fiveMinutes - oneHour);
+        costs.input += (tokens.input * price.input) / MTOK;
+        costs.output += (tokens.output * price.output) / MTOK;
+        costs.cacheRead += (tokens.cacheRead * price.read) / MTOK;
+        costs.cacheWrite += ((fiveMinutes + unsplit) * price.write5m + oneHour * price.write1h) / MTOK;
+      }
+    }
+    return { ...costs, total: costs.input + costs.output + costs.cacheRead + costs.cacheWrite, unpricedTokens };
+  }
+
+  function recacheCost(recache) {
+    const price = priceOf(recache.model);
+    return price ? (recache.tokens * price.write1h) / MTOK : 0;
+  }
+
+  const allRecaches = (sessions) => sessions.flatMap((s) => s.recaches);
+
+  function cacheSummary(sessions) {
+    const recaches = allRecaches(sessions);
+    const contexts = sessions.map((s) => s.context).filter(Boolean);
+    const replies = sum(contexts.map((c) => c.replies));
+    return {
+      recaches: recaches.length,
+      recacheTokens: sum(recaches.map((r) => r.tokens)),
+      recacheCost: sum(recaches.map(recacheCost)),
+      medianStart: Stats.median(contexts.map((c) => c.start)),
+      peak: contexts.length === 0 ? null : Math.max(...contexts.map((c) => c.peak)),
+      averageContext: replies === 0 ? null : sum(contexts.map((c) => c.total)) / replies,
+    };
+  }
+
+  const IDLE_GROUPS = [
+    { key: "under5m", below: FIVE_MINUTES_S },
+    { key: "under1h", below: ONE_HOUR_S },
+    { key: "over1h", below: Infinity },
+  ];
+
+  function recachesByIdle(sessions) {
+    const recaches = allRecaches(sessions);
+    return IDLE_GROUPS.map((group, i) => {
+      const floor = i === 0 ? 0 : IDLE_GROUPS[i - 1].below;
+      const own = recaches.filter((r) => r.idle_s >= floor && r.idle_s < group.below);
+      return { key: group.key, count: own.length, tokens: sum(own.map((r) => r.tokens)) };
+    });
+  }
+
+  function costliestRecache(sessions) {
+    const best = Stats.maxBy(
+      sessions.flatMap((s) => s.recaches.map((r) => ({ ...r, cost: recacheCost(r) }))),
+      (r) => r.cost,
+    );
+    return best && best.cost > 0 && { id: "costliestRecache", cost: best.cost, tokens: best.tokens, idleS: best.idle_s, day: Stats.dayKey(best.date) };
+  }
+
   function sessionRecord(id, session, measure) {
     return session && { id, ...measure(session), day: session.day };
   }
@@ -149,12 +240,15 @@ const ClaudeStats = (() => {
     const night = sessions.filter((s) => s.hour < Stats.NIGHT_END_HOUR);
     const [busiestDay, busiestCount] = Stats.countBy(sessions, (s) => s.day)[0];
     const conductor = Stats.maxBy(sessions, subagentCount);
+    const widest = Stats.maxBy(sessions.filter((s) => s.context), (s) => s.context.peak);
     return [
       sessionRecord("longestSession", Stats.maxBy(sessions, (s) => s.durationMs), (s) => ({ durationMs: s.durationMs })),
       sessionRecord("chattiest", Stats.maxBy(sessions, (s) => s.prompts), (s) => ({ prompts: s.prompts })),
       sessionRecord("biggestOutput", Stats.maxBy(sessions, (s) => s.tokens.output), (s) => ({ tokens: s.tokens.output })),
       sessionRecord("bigSpender", Stats.maxBy(sessions.filter((s) => s.cost !== null), (s) => s.cost), (s) => ({ cost: s.cost })),
       subagentCount(conductor) > 0 && sessionRecord("mostSubagents", conductor, (s) => ({ count: subagentCount(s) })),
+      sessionRecord("biggestContext", widest, (s) => ({ tokens: s.context.peak })),
+      costliestRecache(sessions),
       { id: "busiestDay", count: busiestCount, day: busiestDay },
       { id: "streak", count: Stats.longestStreak(sessions.map((s) => s.day)) },
       night.length > 0 && { id: "nightSessions", count: night.length },
@@ -289,6 +383,10 @@ const ClaudeStats = (() => {
     measuredSum,
     totalTokens,
     claudeSummary,
+    priceOf,
+    tokenCosts,
+    cacheSummary,
+    recachesByIdle,
     linkSessions,
     crossStats,
     claudeRecords,

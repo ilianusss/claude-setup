@@ -25,6 +25,7 @@ COST_STATE_TOKENS = {
     "cache_read": "cacheReadInputTokens",
     "cache_creation": "cacheCreationInputTokens",
 }
+CACHE_TTLS = {"5m": "ephemeral_5m_input_tokens", "1h": "ephemeral_1h_input_tokens"}
 MESSAGE_USAGE_TOKENS = {
     "input": "input_tokens",
     "output": "output_tokens",
@@ -141,6 +142,51 @@ def output_by_effort(reply_lines):
     return {model: dict(sorted(efforts.items())) for model, efforts in sorted(models.items())}
 
 
+def cache_writes(reply_lines):
+    models = {}
+    for line in reply_lines:
+        reply = message(line)
+        split = reply["usage"].get("cache_creation")
+        if not isinstance(split, dict):
+            continue
+        totals = models.setdefault(reply["model"], dict.fromkeys(CACHE_TTLS, 0))
+        for ttl, field in CACHE_TTLS.items():
+            totals[ttl] += split[field] if is_count(split.get(field)) else 0
+    return dict(sorted(models.items()))
+
+
+def context_size(line):
+    counts = tokens(message(line)["usage"], MESSAGE_USAGE_TOKENS)
+    return counts["input"] + counts["cache_read"] + counts["cache_creation"]
+
+
+def main_replies(lines):
+    replies = [line for line in model_reply_lines(lines) if not line.get("isSidechain") and utc_timestamp(line.get("timestamp"))]
+    return sorted(replies, key=lambda line: utc_timestamp(line["timestamp"]))
+
+
+def context_summary(replies):
+    sizes = [context_size(line) for line in replies]
+    return {"start": sizes[0], "peak": max(sizes), "total": sum(sizes), "replies": len(sizes)} if sizes else None
+
+
+def recaches(replies):
+    found = []
+    for previous, line in zip(replies, replies[1:]):
+        written = tokens(message(line)["usage"], MESSAGE_USAGE_TOKENS)["cache_creation"]
+        if written > 0 and written * 2 >= context_size(line):
+            moment = utc_timestamp(line["timestamp"])
+            found.append(
+                {
+                    "ts": moment.isoformat(timespec="seconds"),
+                    "model": message(line)["model"],
+                    "tokens": written,
+                    "idle_s": int((moment - utc_timestamp(previous["timestamp"])).total_seconds()),
+                }
+            )
+    return found
+
+
 def subagent_transcripts(subagents_dir):
     transcripts = []
     for path in sorted(subagents_dir.glob("*.jsonl")):
@@ -224,6 +270,7 @@ def session_summary(transcript_path, lines):
     uses = tool_uses(lines)
     subagents = subagent_types_from_meta(subagents_dir) if subagents_dir.is_dir() else subagent_types_from_tool_uses(uses)
     branch = most_frequent(line.get("gitBranch") for line in lines)
+    replies = main_replies(lines)
     return {
         "session_id": transcript_path.stem,
         "start": min(timestamps).isoformat(timespec="seconds"),
@@ -235,6 +282,9 @@ def session_summary(transcript_path, lines):
         "prompts": sum(map(is_typed_prompt, lines)),
         "models": dict(sorted(models.items())),
         "output_by_effort": output_by_effort(reply_lines),
+        "cache_writes": cache_writes(reply_lines),
+        "context": context_summary(replies),
+        "recaches": recaches(replies),
         **cost_state_totals(cost_state),
         "tools": sorted_counts(tool_key(use["name"]) for _, use in uses),
         "subagents": sorted_counts(subagents),

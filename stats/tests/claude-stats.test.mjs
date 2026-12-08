@@ -363,3 +363,84 @@ describe("fiveHourWindows", () => {
     );
   });
 });
+
+const MTOK = 1000000;
+
+describe("priceOf", () => {
+  it("prices a model by the longest known prefix of its id", () => {
+    assert.deepEqual([ClaudeStats.priceOf("claude-opus-5-5").input, ClaudeStats.priceOf("claude-opus-5").input, ClaudeStats.priceOf("claude-opus-5-5-20261001").output], [4, 5, 20]);
+  });
+
+  it("leaves an unknown model unpriced", () => {
+    assert.equal(ClaudeStats.priceOf("claude-something-new"), null);
+  });
+});
+
+describe("tokenCosts", () => {
+  it("prices each token category of each model, cache writes per lifetime and the unsplit rest at the five-minute rate", () => {
+    const sessions = ClaudeStats.sessions([
+      rawSession({
+        models: { "claude-opus-5-5": { input: MTOK, output: MTOK, cache_read: MTOK, cache_creation: 3 * MTOK } },
+        cache_writes: { "claude-opus-5-5": { "5m": MTOK, "1h": MTOK } },
+      }),
+    ]);
+    assert.deepEqual(ClaudeStats.tokenCosts(sessions), { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 + 8 + 5, total: 42.2, unpricedTokens: 0 });
+  });
+
+  it("counts the tokens of a model it cannot price apart", () => {
+    const sessions = ClaudeStats.sessions([rawSession({ models: { "claude-unknown": { input: 1, output: 2, cache_read: 3, cache_creation: 4 } } })]);
+    assert.deepEqual([ClaudeStats.tokenCosts(sessions).total, ClaudeStats.tokenCosts(sessions).unpricedTokens], [0, 10]);
+  });
+});
+
+describe("cacheSummary", () => {
+  const recache = (tokens, idle_s, model = "claude-opus-5-5") => ({ ts: "2026-11-02T10:20:00+00:00", model, tokens, idle_s });
+
+  it("adds up the recaches and prices them at the one-hour write price", () => {
+    const sessions = ClaudeStats.sessions([rawSession({ recaches: [recache(MTOK, 4000), recache(MTOK / 2, 60, "claude-sonnet-5-5")] })]);
+    const summary = ClaudeStats.cacheSummary(sessions);
+    assert.deepEqual([summary.recaches, summary.recacheTokens, summary.recacheCost], [2, 1.5 * MTOK, 8 + 2]);
+  });
+
+  it("measures the median starting context, the peak and the average over every reply", () => {
+    const sessions = ClaudeStats.sessions([
+      rawSession({ context: { start: 40000, peak: 90000, total: 300000, replies: 5 } }),
+      rawSession({ session_id: "s2", context: { start: 50000, peak: 60000, total: 100000, replies: 2 } }),
+      rawSession({ session_id: "s3", context: { start: 60000, peak: 70000, total: 0, replies: 0 } }),
+      rawSession({ session_id: "s4", context: null }),
+    ]);
+    const summary = ClaudeStats.cacheSummary(sessions);
+    assert.deepEqual([summary.medianStart, summary.peak, summary.averageContext], [50000, 90000, 400000 / 7]);
+  });
+
+  it("leaves the context unmeasured for sessions logged before it was tracked", () => {
+    const summary = ClaudeStats.cacheSummary(ClaudeStats.sessions([rawSession()]));
+    assert.deepEqual([summary.medianStart, summary.peak, summary.averageContext, summary.recaches], [null, null, null, 0]);
+  });
+});
+
+describe("recachesByIdle", () => {
+  it("groups the recaches by the idle time before them", () => {
+    const at = (tokens, idle_s) => ({ ts: "2026-11-02T10:20:00+00:00", model: "m", tokens, idle_s });
+    const sessions = ClaudeStats.sessions([rawSession({ recaches: [at(10, 30), at(20, 299), at(30, 300), at(40, 3600), at(50, 9000)] })]);
+    assert.deepEqual(ClaudeStats.recachesByIdle(sessions), [
+      { key: "under5m", count: 2, tokens: 30 },
+      { key: "under1h", count: 1, tokens: 30 },
+      { key: "over1h", count: 2, tokens: 90 },
+    ]);
+  });
+});
+
+describe("cache records", () => {
+  const record = (raws, id) => ClaudeStats.claudeRecords(ClaudeStats.sessions(raws)).find((r) => r.id === id);
+
+  it("finds the session with the biggest context", () => {
+    const raws = [rawSession({ context: { start: 1, peak: 200000, total: 1, replies: 1 } }), rawSession({ session_id: "s2", context: { start: 1, peak: 9, total: 1, replies: 1 } })];
+    assert.deepEqual([record(raws, "biggestContext").tokens, record(raws, "biggestContext").day], [200000, "2026-11-02"]);
+  });
+
+  it("finds the costliest recache and its idle time", () => {
+    const raws = [rawSession({ recaches: [{ ts: "2026-11-02T10:20:00+00:00", model: "claude-opus-5-5", tokens: MTOK, idle_s: 7200 }] })];
+    assert.deepEqual([record(raws, "costliestRecache").cost, record(raws, "costliestRecache").idleS], [8, 7200]);
+  });
+});

@@ -338,6 +338,76 @@ class ActivityCountersTest(unittest.TestCase):
         self.assertEqual(summary["subagents"], {"Explore": 2, "general-purpose": 1})
 
 
+def cached_usage(input_tokens, cache_read, five_minutes=0, one_hour=0, output_tokens=10):
+    return {
+        **usage(input_tokens, output_tokens, cache_read, five_minutes + one_hour),
+        "cache_creation": {"ephemeral_5m_input_tokens": five_minutes, "ephemeral_1h_input_tokens": one_hour},
+    }
+
+
+class CacheAndContextTest(unittest.TestCase):
+    def test_sums_the_cache_writes_of_each_model_per_ttl_once_per_reply_subagents_included(self):
+        workspace = Workspace(self)
+        workspace.subagent("a1", "Explore", [assistant_line("msg_3", model="claude-haiku-5-5", usage=cached_usage(1, 0, five_minutes=300))])
+
+        summary = workspace.summary(
+            [
+                user_line("hello"),
+                assistant_line("msg_1", usage=cached_usage(2, 0, one_hour=1000)),
+                assistant_line("msg_1", usage=cached_usage(2, 0, one_hour=1000)),
+                assistant_line("msg_2", usage=cached_usage(2, 1000, five_minutes=20, one_hour=50)),
+            ]
+        )
+
+        self.assertEqual(summary["cache_writes"], {"claude-haiku-5-5": {"5m": 300, "1h": 0}, "claude-opus-5-5": {"5m": 20, "1h": 1050}})
+
+    def test_measures_the_context_of_the_main_conversation_only(self):
+        workspace = Workspace(self)
+        workspace.subagent("a1", "Explore", [assistant_line("msg_9", usage=cached_usage(0, 900000, one_hour=10))])
+
+        summary = workspace.summary(
+            [
+                user_line("hello"),
+                assistant_line("msg_1", usage=cached_usage(5, 0, one_hour=20000)),
+                assistant_line("msg_2", usage=cached_usage(3, 20000, one_hour=7000)),
+                assistant_line("msg_3", usage=cached_usage(2, 27000, one_hour=1000)),
+            ]
+        )
+
+        self.assertEqual(summary["context"], {"start": 20005, "peak": 28002, "total": 20005 + 27003 + 28002, "replies": 3})
+
+    def test_records_a_reply_that_wrote_most_of_its_context_to_the_cache_again_as_a_recache(self):
+        summary = Workspace(self).summary(
+            [
+                user_line("hello"),
+                assistant_line("msg_1", usage=cached_usage(5, 0, one_hour=30000), timestamp="2026-12-01T10:00:00Z"),
+                assistant_line("msg_2", usage=cached_usage(3, 30000, one_hour=500), timestamp="2026-12-01T10:02:00Z"),
+                assistant_line("msg_3", usage=cached_usage(3, 0, one_hour=30500), timestamp="2026-12-01T11:32:00Z"),
+            ]
+        )
+
+        self.assertEqual(
+            summary["recaches"],
+            [{"ts": "2026-12-01T11:32:00+00:00", "model": "claude-opus-5-5", "tokens": 30500, "idle_s": 5400}],
+        )
+
+    def test_records_neither_the_first_reply_nor_a_small_write_as_a_recache(self):
+        summary = Workspace(self).summary(
+            [
+                user_line("hello"),
+                assistant_line("msg_1", usage=cached_usage(5, 0, one_hour=30000)),
+                assistant_line("msg_2", usage=cached_usage(3, 30000, one_hour=14000)),
+            ]
+        )
+
+        self.assertEqual(summary["recaches"], [])
+
+    def test_leaves_the_context_null_without_any_reply_usage(self):
+        summary = Workspace(self).summary([user_line("hello")])
+
+        self.assertEqual((summary["context"], summary["recaches"], summary["cache_writes"]), (None, [], {}))
+
+
 class SessionFieldsTest(unittest.TestCase):
     def test_reads_start_and_end_as_utc_seconds_from_the_earliest_and_latest_timestamps(self):
         summary = Workspace(self).summary(

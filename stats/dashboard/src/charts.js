@@ -203,16 +203,17 @@ const Charts = (() => {
       .join("")}</span>`;
   }
 
-  function barList(rows, total) {
+  function barList(rows, total, format = (value) => value.toLocaleString("en-GB")) {
     if (rows.length === 0) return `<p class="muted">Nothing in this period.</p>`;
     const max = Math.max(...rows.map((r) => r.value));
+    const share = (row) => (total > 0 ? Math.round((row.value / total) * 100) : 0);
     return `<ul class="bar-list">${rows
       .map((row) => `
-        <li class="bar-row" data-tip="${escapeHtml(`${row.label} : ${row.value.toLocaleString("en-GB")} (${Math.round((row.value / total) * 100)} %)`)}">
+        <li class="bar-row" data-tip="${escapeHtml(row.tip ?? `${row.label}: ${format(row.value)} (${share(row)} %)`)}">
           <span class="bar-label">${row.color ? `<span class="swatch" style="background:${row.color}"></span>` : ""}${escapeHtml(row.label)}</span>
-          <span class="bar-track"><span class="bar-fill" style="width:${(row.value / max) * 100}%;background:${row.color ?? "var(--accent)"}"></span></span>
-          <span class="bar-value">${row.value.toLocaleString("en-GB")}</span>
-          <span class="bar-share">${Math.round((row.value / total) * 100)} %</span>
+          <span class="bar-track"><span class="bar-fill" style="width:${max > 0 ? (row.value / max) * 100 : 0}%;background:${row.color ?? "var(--accent)"}"></span></span>
+          <span class="bar-value">${escapeHtml(format(row.value))}</span>
+          <span class="bar-share">${share(row)} %</span>
         </li>`)
       .join("")}</ul>`;
   }

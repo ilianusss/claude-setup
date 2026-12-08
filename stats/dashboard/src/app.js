@@ -494,6 +494,8 @@ const CLAUDE_RECORDS = {
   busiestDay: (r) => ({ title: "Busiest day", value: countOf(r.count, "session"), detail: `on ${longDate(r.day)}` }),
   streak: (r) => ({ title: "Streak", value: countOf(r.count, "day"), detail: "in a row with at least one session" }),
   nightSessions: (r) => ({ title: "Insomniac", value: countOf(r.count, "session"), detail: "started between midnight and 5:00" }),
+  biggestContext: (r) => ({ title: "Widest context", value: `${compact(r.tokens)} tokens`, detail: `at the peak of one session, on ${longDate(r.day)}` }),
+  costliestRecache: (r) => ({ title: "Priciest re-cache", value: dollars(r.cost), detail: `${compact(r.tokens)} tokens written again after ${duration(r.idleS * 1000)} idle, on ${longDate(r.day)}` }),
 };
 
 function planHint(window, now) {
@@ -640,6 +642,42 @@ function usageRows(sessions, field, labelOf) {
   return ClaudeStats.usageCounts(sessions, field).map(([name, value]) => ({ label: labelOf(name), value }));
 }
 
+const TOKEN_COST_ROWS = [
+  ["output", "Output"],
+  ["cacheWrite", "Cache writes"],
+  ["cacheRead", "Cache reads"],
+  ["input", "Uncached input"],
+];
+const IDLE_LABELS = { under5m: "Under 5 min", under1h: "5 min to 1 h", over1h: "Over 1 h (cache expired)" };
+
+function renderTokensAndCache(sessions) {
+  const cache = ClaudeStats.cacheSummary(sessions);
+  const costs = ClaudeStats.tokenCosts(sessions);
+  const tokens = ClaudeStats.totalTokens(sessions);
+  byId("claude-cache-tiles").innerHTML = [
+    tile("Re-caches", number(cache.recaches), "Replies that wrote their context to the cache again."),
+    tile("Re-cached tokens", compact(cache.recacheTokens), `${measured(costs.cacheWrite > 0 ? cache.recacheCost / costs.cacheWrite : null, percent)} of the cache write cost.`),
+    tile("Re-cache cost", dollars(cache.recacheCost), "At the one-hour cache write price of each model."),
+    tile("Starting context", measured(cache.medianStart, (n) => `${compact(n)} tokens`), "Median context of a session's first reply: system prompt, CLAUDE.md, tools."),
+    tile("Average context", measured(cache.averageContext, (n) => `${compact(n)} tokens`), "Read by each reply, on average."),
+    tile("Peak context", measured(cache.peak, (n) => `${compact(n)} tokens`), "The widest context a reply read."),
+    tile("Uncached input", compact(tokens.input), `${compact(tokens.cacheRead)} read from the cache, ${compact(tokens.cacheCreation)} written to it.`),
+  ].join("");
+  const costRows = TOKEN_COST_ROWS.map(([key, label]) => ({ label, value: costs[key] })).filter((row) => row.value > 0);
+  const unpriced = costs.unpricedTokens > 0 ? `<p class="muted">${compact(costs.unpricedTokens)} tokens of models without a known price are left out.</p>` : "";
+  byId("claude-token-costs").innerHTML = Charts.barList(costRows, costs.total, dollars) + unpriced;
+  const idle = ClaudeStats.recachesByIdle(sessions).filter((group) => group.count > 0);
+  byId("claude-recache-idle").innerHTML = Charts.barList(
+    idle.map((group) => ({
+      label: `${IDLE_LABELS[group.key]}, ${countOf(group.count, "re-cache")}`,
+      value: group.tokens,
+      tip: `${IDLE_LABELS[group.key]} idle: ${countOf(group.count, "re-cache")}, ${number(group.tokens)} tokens written again`,
+    })),
+    cache.recacheTokens,
+    compact,
+  );
+}
+
 function renderClaudeCross(view) {
   const merged = CodeStats.forRepo(CodeStats.inRange(codeActivity, view.range), state.repo).merged.map((e) => e.pr);
   const cross = ClaudeStats.crossStats(merged, ClaudeStats.linkSessions(Stats.forRepo(claudeSessions, state.repo), pullRequests));
@@ -682,6 +720,7 @@ function renderClaudePart(view) {
   byId("claude-tools").innerHTML = Charts.barList(tools.slice(0, LIST_LIMIT), sumOf(tools, (row) => row.value));
   byId("claude-subagents").innerHTML = Charts.barList(subagents.slice(0, LIST_LIMIT), sumOf(subagents, (row) => row.value));
   byId("claude-entrypoints").innerHTML = Charts.barList(countRows(sessions, (s) => s.entrypoint ?? "unknown"), sessions.length);
+  renderTokensAndCache(sessions);
   renderClaudeCross(view);
   renderRecords("claude-records", ClaudeStats.claudeRecords(sessions), CLAUDE_RECORDS);
 }
