@@ -37,11 +37,13 @@ The clone uses SSH so changes to the setup can be pushed back. Old skills are le
 
 The daily commands are `/workflow` and its subcommands, described in [docs/workflow.md](docs/workflow.md).
 
+`make stats` builds the personal stats dashboard and opens it; `make stats-backfill` logs the past sessions once after install, and `make stats-test` runs its tests. It needs Python 3.9 or later, and `gh` and `glab` logged in for the forge sections.
+
 ## Project structure
 
 ```text
 CLAUDE.md        instructions for every session
-settings.json    permissions, the rtk hook, the mods to load
+settings.json    permissions, the rtk hook, the stats hooks, the mods to load
 skills/          knowledge Claude loads on demand
 agents/          the reviewer, run in a fresh context
 mods/warden/     every session: em dashes, safety asks, weakened tests, worktrees
@@ -49,6 +51,7 @@ mods/workflow/   the /workflow mod
 mods/scribe/     every prompt: typos and grammar fixed by Haiku
 mods/shush/      every prompt: short-answer rules for the reply
 mods/carve/      /carve: the conversation saved as markdown
+stats/           personal usage logs (gitignored) and their dashboard
 docs/            how it works and how to change it
 ```
 
