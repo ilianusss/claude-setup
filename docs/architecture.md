@@ -22,13 +22,14 @@ How this setup is built, and why each instruction lives where it does. For using
 | `agents/reviewer.md` | When spawned | A cold start each time | The fresh-context review, once per feature |
 | `mods/warden`, `mods/workflow`, `mods/scribe`, `mods/shush`, `mods/carve` | At session start, through `CLAUDE_CODE_PLUGIN_DIRS` | Zero, except what they choose to send | Commands with logic, state, guards that need state, status display |
 | Permissions (`settings.json`) | Never in context | Zero | Hard limits that hold even if a mod fails |
+| Hooks and status line (`settings.json`) running `stats/hooks/*.py` | On each skill use, session end and status line refresh | Zero | Personal usage logs for the stats dashboard |
 
 ## File map
 
 ```text
 ~/.claude/
 ├── CLAUDE.md              global instructions
-├── settings.json          permissions, the rtk hook, the mods to load
+├── settings.json          permissions, the rtk hook, the stats hooks and status line, the mods to load
 ├── skills/                10 knowledge skills
 ├── agents/reviewer.md
 ├── mods/warden/           every session: em dashes, safety asks, test integrity, worktrees
@@ -36,10 +37,21 @@ How this setup is built, and why each instruction lives where it does. For using
 ├── mods/scribe/           every prompt: typos and grammar fixed by Haiku
 ├── mods/shush/            every prompt: short-answer rules for the reply
 ├── mods/carve/            /carve: the conversation saved as markdown
+├── stats/                 personal usage logs and the dashboard built from them
 └── docs/
 ```
 
 Everything else in `~/.claude` is Claude Code's runtime data, kept out of git by the whitelist `.gitignore`.
+
+## Personal stats
+
+`stats/` logs how this `~/.claude` is used and builds a static dashboard from it. Only sessions run with this config folder are logged: the hooks live in its `settings.json`, so a session run with `CLAUDE_CONFIG_DIR` pointing elsewhere (`~/.claude-team`) logs nothing here.
+
+- **Recording.** Three Python scripts in `stats/hooks/`, wired in `settings.json`, append JSON lines to month files under `stats/data/`, which git ignores: `log_skill.py` on `PostToolUse` of `Skill` and on `UserPromptExpansion` (`skill-usage/`), `log_session.py` on `SessionEnd` with a summary of the transcript, counters only (`claude-usage/`): tokens per model, cache writes per model and cache lifetime, the context size (first reply, peak, average) and each re-cache, a reply after the first that wrote at least half its context to the cache again, with the idle time before it, and `statusline.py` as the status line, which shows the plan usage and records a point whenever the weekly or five-hour percentage moves a whole point (`claude-limits/`, since only the status line receives `rate_limits`). Every line carries `repo`, the `origin` remote as `host/path` with SSH aliases resolved, and `root`, the main worktree, so worktrees count for their repo. A failing hook exits 1 with one line on stderr and never blocks the session.
+- **Backfill.** `make stats-backfill` summarises the transcripts Claude Code still keeps in `projects/`, skipping sessions already logged, and adds the `Skill` tool uses of sessions with no logged skill. Typed slash commands are not backfilled: a transcript does not tell a skill from a mod or built-in command.
+- **Build.** `make stats` runs `stats/dashboard/build.py`: it reads the logs, lists my commits in every `root` with local `git log` (merges left out), syncs the GitHub pull requests involving me through `gh` (search `involves:`) and the GitLab merge requests I authored or was asked to review through `glab`, per GitLab host seen in the logs, both incremental from a cache in `stats/data/cache/`, keeps only the commits and requests of repos that appear in the skill or session logs, then copies `src/` to `dist/` with the data as a script and opens the page. A forge that cannot be reached falls back to its cache with a warning.
+- **Page.** Plain scripts (`stats.js`, `claude-stats.js`, `code-stats.js`, `charts.js`, `app.js`) on a `file://` page: three views (Skills, Claude Code, Code), a repo picker (all, others without a forge remote, then each repo by last activity), and the current week, month, year or all time. The plan cards ignore the repo filter. A repo can be archived (out of the list, under Archived in the picker, still counted in All repos) or deleted (out of every view); both choices live in the browser's `localStorage`, beside the theme, so they hold for that browser only.
+- **Tests.** `make stats-test`: Python `unittest` for the hooks, the syncs and the build, `node --test` for the page's statistics.
 
 ## Enforcement layers
 
