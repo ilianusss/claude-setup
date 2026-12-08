@@ -109,6 +109,14 @@ def read_limits(log_dir: Path) -> list[dict]:
     return sorted(points, key=lambda point: aware_moment(point["ts"]))
 
 
+def logged_repos(skills: list[dict], sessions: list[dict]) -> set[str]:
+    return {item["repo"] for item in [*skills, *sessions] if item.get("repo")}
+
+
+def only_logged(items: list[dict], logged: set[str]) -> list[dict]:
+    return [item for item in items if not item.get("repo") or item["repo"] in logged]
+
+
 def host_of(repo: str) -> str:
     return repo.split("/", 1)[0]
 
@@ -228,7 +236,9 @@ def main() -> None:
         github = load_github(GITHUB_CACHE, github_sync.gh(), now)
         gitlab = load_gitlab(GITLAB_CACHE, gitlab_sync.gitlab_hosts(known_repos), now)
     pull_requests, logins, synced = forge_data(github, gitlab)
-    commits = git_log.my_commits([item["root"] for item in [*skills, *sessions] if item.get("root")])
+    logged = logged_repos(skills, sessions)
+    pull_requests = only_logged(pull_requests, logged)
+    commits = only_logged(git_log.my_commits([item["root"] for item in [*skills, *sessions] if item.get("root")]), logged)
     write_page(
         {
             "generatedAt": now.isoformat(),

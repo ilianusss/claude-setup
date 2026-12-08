@@ -114,6 +114,18 @@ class MarkMineTest(unittest.TestCase):
         self.assertNotIn("author", json.dumps(marked))
 
 
+class LoggedReposTest(unittest.TestCase):
+    def test_keeps_the_repos_seen_in_the_skill_or_session_logs(self):
+        logged = build.logged_repos(skills=[{"repo": "github.com/me/app"}, {"repo": None}], sessions=[{"repo": "gitlab.com/k/k"}])
+
+        self.assertEqual(logged, {"github.com/me/app", "gitlab.com/k/k"})
+
+    def test_drops_the_items_of_a_repo_never_logged_and_keeps_those_without_a_repo(self):
+        items = [{"repo": "github.com/me/app"}, {"repo": "github.com/team/zb"}, {"repo": None}]
+
+        self.assertEqual(build.only_logged(items, {"github.com/me/app"}), [{"repo": "github.com/me/app"}, {"repo": None}])
+
+
 class RepoListTest(unittest.TestCase):
     def test_orders_the_repos_by_their_latest_activity_in_any_source(self):
         repos = build.repo_list(
