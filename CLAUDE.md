@@ -10,9 +10,11 @@
 ## Building
 
 - Optimize for quality, robustness and long-term maintainability, not speed of delivery. That means the simplest design that fully solves the problem: no speculative abstractions, extra files or configurability I didn't ask for.
-- Match the codebase: its conventions, naming, patterns and libraries win over generic best practices and your own preferences.
+- Match the codebase: its conventions, naming, patterns and libraries win over generic best practices and your own preferences. When it follows a practice the industry has since replaced, keep it and name the current one in the report.
+- For a technical choice the codebase does not settle, use the current industry best practice: what the ecosystem has adopted today, which can postdate your training data (MCP is one example). Your memory is not enough here: check context7, the official docs or a web search when the area moves fast (libraries, frameworks, tooling, AI, security). Adopted and documented beats announced last week.
 - Never hand-edit generated files (lockfiles, CHANGELOG, codegen output) or migrations already applied. Change the source and regenerate, or add a new migration.
 - Before using a library's API, check the installed version in the lockfile. Use context7 when that version is newer than what you know or when an API call fails unexpectedly.
+- Make technical choices yourself and name each one in a line. Ask only when the industry has no consensus yet or the choice is major: it changes what I see or do, is costly to undo (data model, public interface, architecture), touches security or user data, or spends money. Inside a workflow, its prompting settings decide what is asked instead.
 - Ask when a wrong guess about requirements, types or behaviour would be costly to undo. Otherwise follow the codebase and state the assumption. Say "I don't know" or "I need to check X" instead of guessing.
 
 ## How to work
