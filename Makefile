@@ -1,11 +1,22 @@
 .DEFAULT_GOAL := sync
-.PHONY: sync stats stats-refresh stats-backfill stats-test
+.PHONY: sync restore-model-keys stats stats-refresh stats-backfill stats-test
 
-# Switch to main and fast-forward it. --autostash stashes local changes
-# (such as the model keys the settings.json filter strips) and restores them.
+# The keys the settings.json clean filter strips. A stash or pull writes the
+# filtered file, so they are saved here before the pull and merged back after.
+MODEL_KEYS := .git/settings-model-keys.json
+
+# Switch to main and fast-forward it, keeping local changes and the model keys.
 sync:
+	@test ! -e $(MODEL_KEYS) || { echo "$(MODEL_KEYS) is left from a failed sync: fix settings.json, then run make restore-model-keys"; exit 1; }
 	git checkout main
+	jq '{model, effortLevel, modelSettings} | with_entries(select(.value != null))' settings.json > $(MODEL_KEYS) || { rm -f $(MODEL_KEYS); exit 1; }
 	git pull --ff-only --autostash
+	@$(MAKE) --no-print-directory restore-model-keys
+
+restore-model-keys:
+	@jq -s '.[0] + .[1]' settings.json $(MODEL_KEYS) > $(MODEL_KEYS).tmp || { rm -f $(MODEL_KEYS).tmp; echo "settings.json is not valid JSON (stash conflict?): fix it, then run make restore-model-keys"; exit 1; }
+	@mv $(MODEL_KEYS).tmp settings.json
+	@rm $(MODEL_KEYS)
 
 # Build the personal stats dashboard, syncing only what changed on GitHub and GitLab, and open it.
 stats:

@@ -52,7 +52,7 @@ git config filter.strip-model-defaults.clean "jq 'del(.model, .effortLevel, .mod
 git config filter.strip-model-defaults.smudge cat
 ```
 
-A pull that changes `settings.json` replaces the file with the committed one, which has none of these keys: set the model again with `/model` afterwards.
+A plain pull that changes `settings.json` replaces the file with the committed one, which has none of these keys, and a stash stores the filtered file, so it loses them too. `make sync` saves the keys before the pull and merges them back after it. If the pull leaves `settings.json` with conflict markers, the keys stay in `.git/settings-model-keys.json`: fix the file, then run `make restore-model-keys`.
 
 ## After a Claude Code update
 
