@@ -72,6 +72,15 @@ const Stats = (() => {
     return { from: firstDay && firstDay < today ? firstDay : today, to: today, previous: null };
   }
 
+  function exactRange(start, end) {
+    return { from: dayKey(start), to: dayKey(new Date(end - 1)), start, end };
+  }
+
+  function planWeekRange(week, now) {
+    const weekMs = week.end - week.start;
+    return { ...exactRange(week.start, week.end), previous: exactRange(new Date(week.start - weekMs), new Date(now - weekMs)) };
+  }
+
   function granularity(period, range) {
     if (period === "week" || period === "month") return "day";
     if (period === "year") return "week";
@@ -124,7 +133,13 @@ const Stats = (() => {
     return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
   }
 
-  const inRange = (items, range) => items.filter((item) => item.day >= range.from && item.day <= range.to);
+  function inPeriod(date, range) {
+    if (range.start) return date >= range.start && date < range.end;
+    const day = dayKey(date);
+    return day >= range.from && day <= range.to;
+  }
+
+  const inRange = (items, range) => items.filter((item) => inPeriod(item.date, range));
 
   function forRepo(items, repo) {
     if (repo === ALL_REPOS) return items;
@@ -268,6 +283,7 @@ const Stats = (() => {
     weekdayOf,
     weekStart,
     periodRange,
+    planWeekRange,
     granularity,
     bucketKeys,
     buckets,
@@ -276,6 +292,7 @@ const Stats = (() => {
     maxBy,
     distinct,
     median,
+    inPeriod,
     inRange,
     forRepo,
     NO_REPO_CHOICES,

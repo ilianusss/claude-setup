@@ -81,6 +81,12 @@ describe("activity", () => {
     assert.deepEqual(CodeStats.forRepo(activity, Stats.OTHER_REPOS).commits.map((c) => c.sha), ["b"]);
     assert.equal(CodeStats.forRepo(activity, "gitlab.com/k/k").opened.length, 1);
   });
+
+  it("slices by the exact bounds of a plan week", () => {
+    const activity = activityOf([], [rawCommit({ sha: "before", authoredAt: "2026-12-05T22:30:00Z" }), rawCommit({ sha: "after", authoredAt: "2026-12-05T23:30:00Z" })]);
+    const range = Stats.planWeekRange({ start: new Date("2026-12-05T23:00:00Z"), end: new Date("2026-12-12T23:00:00Z") }, new Date("2026-12-08T10:00:00Z"));
+    assert.deepEqual(CodeStats.inRange(activity, range).commits.map((c) => c.sha), ["after"]);
+  });
 });
 
 describe("lifecycle", () => {

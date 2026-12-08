@@ -69,7 +69,7 @@ const CodeStats = (() => {
     return { pullRequests: activity.pullRequests, ...Object.fromEntries(EVENT_KINDS.map((kind) => [kind, activity[kind].filter(keep)])) };
   }
 
-  const inRange = (activity, range) => sliceBy(activity, (e) => e.day >= range.from && e.day <= range.to);
+  const inRange = (activity, range) => sliceBy(activity, (e) => Stats.inPeriod(e.date, range));
 
   function forRepo(activity, repo) {
     const kept = new Set(EVENT_KINDS.flatMap((kind) => Stats.forRepo(activity[kind], repo)));

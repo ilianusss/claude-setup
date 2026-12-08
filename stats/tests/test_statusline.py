@@ -1,5 +1,7 @@
+import io
 import json
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 
 from support import load, read_jsonl, temporary_directory
@@ -9,7 +11,6 @@ statusline = load("statusline")
 NOW = datetime(2026, 12, 4, 9, 30, tzinfo=timezone.utc)
 WEEK_RESET = 1796619600
 SESSION_RESET = 1796391000
-PLAN_TEXT = "Plan: 5h 3% · week 70%, resets Mon 05:00"
 
 
 def status(seven_day=70, five_hour=3, week_reset=WEEK_RESET, session_reset=SESSION_RESET):
@@ -96,49 +97,36 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(self.logged(), [])
 
 
-class PlanTextTest(unittest.TestCase):
-    def test_shows_both_windows_and_the_weekly_reset_in_the_given_time_zone(self):
-        self.assertEqual(statusline.plan_text(status()["rate_limits"], timezone.utc), PLAN_TEXT)
-
-    def test_shows_the_reset_minutes(self):
-        text = statusline.plan_text(status(week_reset=SESSION_RESET)["rate_limits"], timezone.utc)
-
-        self.assertEqual(text, "Plan: 5h 3% · week 70%, resets Fri 13:30")
-
-    def test_rounds_a_fractional_percentage_down(self):
-        text = statusline.plan_text(status(seven_day=70.9, five_hour=3.5)["rate_limits"], timezone.utc)
-
-        self.assertEqual(text, PLAN_TEXT)
-
-    def test_shows_only_the_weekly_window_when_the_session_window_is_absent(self):
-        rate_limits = {"seven_day": {"used_percentage": 70, "resets_at": WEEK_RESET}}
-
-        self.assertEqual(statusline.plan_text(rate_limits, timezone.utc), "Plan: week 70%, resets Mon 05:00")
-
-    def test_shows_nothing_before_claude_code_reports_the_weekly_window(self):
-        self.assertEqual(statusline.plan_text({}, timezone.utc), "")
-
-
-class StatusLineTest(unittest.TestCase):
+class RecordStatusTest(unittest.TestCase):
     def setUp(self):
         self.data_dir = temporary_directory(self) / "data"
 
-    def status_line(self, raw_stdin):
-        return statusline.status_line(self.data_dir, raw_stdin, NOW, timezone.utc)
+    def record_status(self, raw_stdin):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            statusline.record_status(self.data_dir, raw_stdin, NOW)
+        return stdout.getvalue(), stderr.getvalue()
 
-    def test_records_the_point_and_shows_the_plan(self):
-        self.assertEqual(self.status_line(json.dumps(status())), PLAN_TEXT)
+    def test_records_the_point_and_prints_nothing(self):
+        stdout, _ = self.record_status(json.dumps(status()))
+
+        self.assertEqual(stdout, "")
         self.assertEqual(len(read_jsonl(self.data_dir / "claude-limits")), 1)
 
-    def test_shows_nothing_and_records_nothing_when_stdin_is_not_json(self):
-        self.assertEqual(self.status_line("not json"), "")
+    def test_records_nothing_when_stdin_is_not_json(self):
+        stdout, _ = self.record_status("not json")
+
+        self.assertEqual(stdout, "")
         self.assertFalse(self.data_dir.exists())
 
-    def test_still_shows_the_plan_when_the_log_cannot_be_written(self):
+    def test_reports_on_stderr_when_the_log_cannot_be_written(self):
         self.data_dir.mkdir()
         (self.data_dir / "claude-limits").write_text("", encoding="utf-8")
 
-        self.assertEqual(self.status_line(json.dumps(status())), PLAN_TEXT)
+        stdout, stderr = self.record_status(json.dumps(status()))
+
+        self.assertEqual(stdout, "")
+        self.assertIn("Plan usage not recorded", stderr)
 
 
 if __name__ == "__main__":

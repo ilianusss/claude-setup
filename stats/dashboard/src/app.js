@@ -233,8 +233,14 @@ function isDeleted(repo) {
   return repoChoices.deleted.includes(repo);
 }
 
+function currentRange(firstDay) {
+  const now = new Date();
+  const planWeek = state.period === "week" && ClaudeStats.currentPlanWeek(limitWindows, now);
+  return planWeek ? Stats.planWeekRange(planWeek, now) : Stats.periodRange(state.period, today(), firstDay);
+}
+
 function scopedView(items, firstDay, slice) {
-  const range = Stats.periodRange(state.period, today(), firstDay);
+  const range = currentRange(firstDay);
   const scope = (inRange) => slice(inRange, state.repo);
   return {
     range,
@@ -246,7 +252,7 @@ function scopedView(items, firstDay, slice) {
 }
 
 function codeView() {
-  const range = Stats.periodRange(state.period, today(), firstDays.code);
+  const range = currentRange(firstDays.code);
   return {
     range,
     unit: Stats.granularity(state.period, range),
@@ -267,12 +273,20 @@ function scopeLabel() {
   return repoLabel(state.repo === Stats.OTHER_REPOS ? null : state.repo);
 }
 
+function rangeStart(range) {
+  return range.start ? moment(range.start) : longDate(range.from);
+}
+
+function rangeText(range) {
+  return `${rangeStart(range)} to ${range.end ? moment(range.end) : longDate(range.to)}`;
+}
+
 function renderHeader(view) {
-  byId("period-label").textContent = `${scopeLabel()}, ${longDate(view.range.from)} to ${longDate(view.range.to)}`;
+  byId("period-label").textContent = `${scopeLabel()}, ${rangeText(view.range)}`;
 }
 
 function deltaText(current, previous, view) {
-  if (previous === null) return `since ${longDate(view.range.from)}`;
+  if (previous === null) return `since ${rangeStart(view.range)}`;
   const change = Stats.delta(current, previous);
   const versus = `vs ${PERIOD_NOUNS[state.period]} to date`;
   if (change === null) return `nothing ${versus}`;
@@ -457,7 +471,7 @@ function renderSkillsPart(view) {
   if (isEmpty) return;
   const events = view.scoped;
   renderKpis("skills-kpis", SKILL_KPIS, view);
-  byId("skills-activity-hint").textContent = `Skills loaded per ${unitName(view.unit)}, ${longDate(view.range.from)} to ${longDate(view.range.to)}`;
+  byId("skills-activity-hint").textContent = `Skills loaded per ${unitName(view.unit)}, ${rangeText(view.range)}`;
   renderColumns({ chartId: "skills-activity-chart", tableId: "skills-activity-table", items: events, view, measure: (own) => own.length, noun: "loads" });
   heatmap("skills-heatmap", events, "load");
   renderSkillRanking(view);
@@ -529,7 +543,7 @@ function renderPlanCurrent() {
 }
 
 function renderFiveHour(range) {
-  const windows = fiveHourWindows.filter((w) => w.day >= range.from && w.day <= range.to);
+  const windows = fiveHourWindows.filter((w) => Stats.inPeriod(w.start, range));
   byId("five-hour-missing").hidden = windows.length > 0;
   byId("five-hour").hidden = windows.length === 0;
   if (windows.length === 0) return;
@@ -702,7 +716,7 @@ function renderClaudePart(view) {
   if (isEmpty) return;
   renderKpis("claude-kpis", CLAUDE_KPIS, view);
   const isTokens = state.claudeMetric === "output";
-  byId("claude-activity-hint").textContent = `${isTokens ? "Output tokens" : "Sessions started"} per ${unitName(view.unit)}, ${longDate(view.range.from)} to ${longDate(view.range.to)}`;
+  byId("claude-activity-hint").textContent = `${isTokens ? "Output tokens" : "Sessions started"} per ${unitName(view.unit)}, ${rangeText(view.range)}`;
   renderColumns({
     chartId: "claude-activity-chart",
     tableId: "claude-activity-table",
@@ -782,7 +796,7 @@ function renderCodePart(view) {
   if (isEmpty) return;
   renderCodeKpis(view);
   const metric = CODE_METRICS.find((m) => m.value === state.codeMetric);
-  byId("code-activity-hint").textContent = `${metric.label} per ${unitName(view.unit)}, ${longDate(view.range.from)} to ${longDate(view.range.to)}`;
+  byId("code-activity-hint").textContent = `${metric.label} per ${unitName(view.unit)}, ${rangeText(view.range)}`;
   renderColumns({ chartId: "code-activity-chart", tableId: "code-activity-table", items: activity[metric.value], view, measure: (own) => own.length, noun: `${metric.noun}s` });
   heatmap("commit-heatmap", activity.commits, "commit");
   renderLifecycle(view);
