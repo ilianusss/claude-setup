@@ -192,3 +192,11 @@ Dated one-line entries: what was decided and why. Newest last. Add one whenever 
 ## 2026-11-25: markers on the two-sided band
 
 - **The finished steps carry a check and the current one a dot**: the user chose them with the band split in two sides (the phase status on the left, the steps on the right), where colour alone no longer told the steps apart at a glance. This replaces "no done markers" in the 2026-11-23 band entry; the colours stay theme names.
+
+## 2026-12-08: personal stats
+
+- **The usage logs and dashboard of the zb meta repo were ported to `stats/`, for this `~/.claude` only**: the zb hooks fire only in zb sessions, which run under `~/.claude-team`. One person, so no members, team tables, review matrix or plugin chart; "Palmarès" became Records; the periods are the current week (Monday to Sunday), month, year and all time; a repo filter replaces the member filter.
+- **Python hooks in `settings.json`, not a mod**: the zb scripts were tested and do file appends and transcript parsing, which a TypeScript mod on the early-access API would have to rewrite. Plan usage needs `rate_limits`, which only the status line command receives, so the setup gained a status line showing it.
+- **A repo is its `origin` remote as `host/path`, and its main worktree is its root**: zb named repos by folder and guessed worktrees from their names. A remote names GitHub and GitLab repos alike, SSH aliases resolved with `ssh -G`; activity without a forge remote is grouped as Others.
+- **Commits come from the local clones, pull requests from the forges**: the local log covers GitHub, GitLab and remote-less repos the same way and needs no API; the forges add reviews, merges and checks. GitHub through `gh` search `involves:<login>`, GitLab through `glab` per host found in the logs, both cached and incremental.
+- **The usage data stays on this machine**: `stats/data/` and the built page are gitignored, unlike zb where the logs were committed for the team.

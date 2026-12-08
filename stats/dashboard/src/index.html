@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stats</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-row">
+      <div class="brand">
+        <h1>Stats</h1>
+        <p class="muted" id="period-label"></p>
+      </div>
+      <div class="top-actions">
+        <div class="segmented" role="group" aria-label="View" id="part-control"></div>
+        <div class="segmented icons" role="group" aria-label="Theme" id="theme-control"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="picker" id="repo-picker">
+        <button class="picker-button" id="repo-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="repo-panel">
+          <span class="picker-label" id="repo-button-label"></span>
+        </button>
+        <div class="picker-panel" id="repo-panel" role="region" aria-label="Repos" hidden>
+          <input class="search picker-search" id="repo-search" type="search" placeholder="Filter repos" aria-label="Filter repos">
+          <ul class="picker-list" id="repo-list"></ul>
+          <button class="picker-toggle" id="archived-toggle" type="button" aria-expanded="false" aria-controls="archived-list"></button>
+          <ul class="picker-list" id="archived-list" hidden></ul>
+        </div>
+      </div>
+      <div class="segmented" role="group" aria-label="Period" id="period-control"></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="part" id="part-skills">
+    <div class="part-head">
+      <h2 class="part-title">Skills</h2>
+      <p class="muted">Skills Claude loaded or I typed with a slash, from <code>stats/data/skill-usage/</code>.</p>
+    </div>
+
+    <section class="card empty" id="skills-empty" hidden>
+      <h2>Nothing to see here</h2>
+      <p class="muted">No skill loaded in this period and repo. Pick a longer period or another repo.</p>
+    </section>
+
+    <div class="part-content" id="skills-content">
+      <section aria-label="Skills overview">
+        <div class="kpis" id="skills-kpis"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Activity</h2>
+            <p class="muted" id="skills-activity-hint"></p>
+          </div>
+        </div>
+        <div class="chart" id="skills-activity-chart"></div>
+        <details class="data"><summary>Show the data</summary><div id="skills-activity-table"></div></details>
+      </section>
+
+      <div class="row">
+        <section class="card">
+          <h2>Typical week</h2>
+          <p class="muted">Loads per day and hour, local time.</p>
+          <div id="skills-heatmap"></div>
+        </section>
+        <section class="card">
+          <h2>Repos</h2>
+          <p class="muted">Worktrees count for their repo.</p>
+          <div id="skills-repos"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Skills</h2>
+            <p class="muted" id="skills-hint"></p>
+          </div>
+          <input class="search" id="skill-search" type="search" placeholder="Search a skill" aria-label="Search a skill">
+        </div>
+        <div class="legend" id="skills-legend"></div>
+        <ol class="skill-list" id="skills"></ol>
+        <button class="link-button" id="skills-toggle" type="button"></button>
+      </section>
+
+      <div class="row">
+        <section class="card">
+          <h2>Trigger</h2>
+          <p class="muted">Loaded by Claude or typed with a slash.</p>
+          <div id="skills-triggers"></div>
+        </section>
+        <section class="card">
+          <h2>Loaded by</h2>
+          <p class="muted">The main conversation or a subagent.</p>
+          <div id="skills-loaders"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Records</h2>
+        <p class="muted">Personal bests nobody asked for, over the period.</p>
+        <div class="records" id="skills-records"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="part" id="part-claude" hidden>
+    <div class="part-head">
+      <h2 class="part-title">Claude Code</h2>
+      <p class="muted">Sessions of this <code>~/.claude</code>, from <code>stats/data/claude-usage/</code>. Counters only, never the content of a conversation.</p>
+    </div>
+
+    <div class="part-content">
+      <section class="card">
+        <h2>Plan, this week</h2>
+        <p class="muted">Share of the weekly plan used, recorded by the status line when it moves. The dashed line is the steady pace that reaches 100 % at the reset. Plan usage covers every repo: the repo filter does not apply.</p>
+        <p class="muted" id="plan-missing" hidden>No plan measure yet. The status line records it in <code>stats/data/claude-limits/</code> during Claude Code sessions.</p>
+        <div id="plan-current"></div>
+      </section>
+
+      <div class="row">
+        <section class="card">
+          <h2>Five-hour windows</h2>
+          <p class="muted">Peak use of each five-hour window that started in the period.</p>
+          <p class="muted" id="five-hour-missing" hidden>No five-hour window measured in the period.</p>
+          <div class="tiles" id="five-hour"></div>
+        </section>
+        <section class="card">
+          <h2>Finished weeks</h2>
+          <p class="muted">Weeks whose reset falls in the period. The week's end is the last measure before the reset; the lost value prices the unused share at the API cost of one point.</p>
+          <p class="muted" id="plan-history-missing" hidden>No plan week finished in the period.</p>
+          <div class="tiles" id="plan-summary"></div>
+        </section>
+      </div>
+
+      <section class="card" id="plan-curve-card">
+        <h2>Typical plan week</h2>
+        <p class="muted">Share of the plan used on average through the week, from one reset to the next. The dashed line is the steady pace.</p>
+        <div class="chart" id="plan-curve"></div>
+        <details class="data"><summary>Show the data</summary><div id="plan-history-table"></div></details>
+      </section>
+    </div>
+
+    <section class="card empty" id="claude-empty" hidden>
+      <h2>No session in this period</h2>
+      <p class="muted">No Claude Code session in this period and repo. Pick a longer period or another repo, or run <code>make stats-backfill</code> once.</p>
+    </section>
+
+    <div class="part-content" id="claude-content">
+      <section aria-label="Claude Code overview">
+        <div class="kpis" id="claude-kpis"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Sessions</h2>
+            <p class="muted" id="claude-activity-hint"></p>
+          </div>
+          <div class="segmented compact" role="group" aria-label="Measure" id="claude-metric-control"></div>
+        </div>
+        <div class="chart" id="claude-activity-chart"></div>
+        <details class="data"><summary>Show the data</summary><div id="claude-activity-table"></div></details>
+      </section>
+
+      <div class="row">
+        <section class="card">
+          <h2>Start times</h2>
+          <p class="muted">Sessions per day and starting hour, local time.</p>
+          <div id="claude-heatmap"></div>
+        </section>
+        <section class="card">
+          <h2>Repos</h2>
+          <p class="muted">Where the sessions ran. Worktrees count for their repo.</p>
+          <div id="claude-repos"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Models and effort</h2>
+        <p class="muted">Output tokens of each model, subagents included, per effort level. Unmeasured: sessions logged before effort tracking and Claude Code's internal calls. A session's main model is the one that wrote the most output tokens.</p>
+        <div class="legend" id="claude-models-legend"></div>
+        <ul class="model-list" id="claude-models"></ul>
+        <details class="data"><summary>Show the data</summary><div id="claude-models-table"></div></details>
+      </section>
+
+      <div class="row three">
+        <section class="card">
+          <h2>Tools</h2>
+          <p class="muted">Tool calls in the main conversations, MCP per server.</p>
+          <div id="claude-tools"></div>
+        </section>
+        <section class="card">
+          <h2>Subagents</h2>
+          <p class="muted">Subagents started during the sessions.</p>
+          <div id="claude-subagents"></div>
+        </section>
+        <section class="card">
+          <h2>Entry points</h2>
+          <p class="muted">How each session was started.</p>
+          <div id="claude-entrypoints"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Claude and pull requests</h2>
+        <p class="muted">Over my pull and merge requests merged in the period. A session is linked to one by its repo and branch, default branches aside.</p>
+        <div class="tiles" id="claude-cross"></div>
+      </section>
+
+      <section class="card">
+        <h2>Records</h2>
+        <p class="muted">Distinctions Claude did not vote for, over the period.</p>
+        <div class="records" id="claude-records"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="part" id="part-code" hidden>
+    <div class="part-head">
+      <h2 class="part-title">Code</h2>
+      <p class="muted">My commits in the local clones the logs name, and the GitHub pull requests and GitLab merge requests I opened, reviewed or commented on.</p>
+    </div>
+
+    <section class="card empty" id="code-empty" hidden>
+      <h2>Quiet on the code side</h2>
+      <p class="muted">No commit, pull request, review or comment in this period and repo. Pick a longer period or another repo.</p>
+    </section>
+
+    <div class="part-content" id="code-content">
+      <section aria-label="Code overview">
+        <div class="kpis" id="code-kpis"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Activity</h2>
+            <p class="muted" id="code-activity-hint"></p>
+          </div>
+          <div class="segmented compact" role="group" aria-label="Measure" id="code-metric-control"></div>
+        </div>
+        <div class="chart" id="code-activity-chart"></div>
+        <details class="data"><summary>Show the data</summary><div id="code-activity-table"></div></details>
+      </section>
+
+      <div class="row">
+        <section class="card">
+          <h2>Commit times</h2>
+          <p class="muted">Commits per day and hour, local time.</p>
+          <div id="commit-heatmap"></div>
+        </section>
+        <section class="card">
+          <h2>Lifecycle</h2>
+          <p class="muted">Of my pull and merge requests opened or merged in the period.</p>
+          <div class="tiles" id="lifecycle"></div>
+        </section>
+      </div>
+
+      <div class="row three">
+        <section class="card">
+          <h2>Repos</h2>
+          <p class="muted">Where the commits of the period landed.</p>
+          <div id="code-repos"></div>
+        </section>
+        <section class="card">
+          <h2>Request types</h2>
+          <p class="muted">From the conventional keyword of the title.</p>
+          <div id="pr-types"></div>
+        </section>
+        <section class="card">
+          <h2>Forges</h2>
+          <p class="muted">Pull and merge requests I opened, per forge.</p>
+          <div id="pr-forges"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Records</h2>
+        <p class="muted">Records nobody was trying to beat, over the period.</p>
+        <div class="records" id="code-records"></div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="muted" id="footer"></footer>
+</main>
+
+<dialog class="skill-dialog" id="skill-dialog" aria-labelledby="skill-dialog-title">
+  <div class="dialog-head">
+    <div>
+      <h2 id="skill-dialog-title"></h2>
+      <p class="muted" id="skill-dialog-summary"></p>
+    </div>
+    <button class="icon-button" type="button" id="skill-dialog-close" aria-label="Close">&times;</button>
+  </div>
+  <div class="dialog-body">
+    <h3>Over time</h3>
+    <div class="chart" id="skill-dialog-chart"></div>
+    <div class="row">
+      <div><h3>Trigger</h3><div id="skill-dialog-triggers"></div></div>
+      <div><h3>Loaded by</h3><div id="skill-dialog-loaders"></div></div>
+    </div>
+    <h3>Repos</h3>
+    <div id="skill-dialog-repos"></div>
+  </div>
+</dialog>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<script src="data.js"></script>
+<script src="stats.js"></script>
+<script src="claude-stats.js"></script>
+<script src="code-stats.js"></script>
+<script src="charts.js"></script>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

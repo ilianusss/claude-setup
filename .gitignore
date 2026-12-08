@@ -13,6 +13,7 @@
 !/agents/
 !/mods/
 !/docs/
+!/stats/
 
 # Skills synced from the claude.ai account
 /skills/synced/
@@ -24,3 +25,8 @@
 
 # Written by claude plugin eval
 /mods/*/evals/results/
+
+# Personal stats: the usage logs, forge caches and the built page stay on this machine
+/stats/data/
+/stats/dashboard/dist/
+__pycache__/
