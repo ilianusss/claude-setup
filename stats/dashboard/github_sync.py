@@ -80,7 +80,8 @@ def normalise_pull_request(node: dict) -> dict:
 
 
 def search_terms(login: str, since: str | None) -> str:
-    terms = f"is:pr involves:{login} sort:updated-desc"
+    # Sorted by update, a pull request updated mid-sync moves to the first page and shifts another one past the cursor.
+    terms = f"is:pr involves:{login} sort:created-asc"
     return f"{terms} updated:>={since}" if since else terms
 
 

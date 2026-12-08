@@ -108,7 +108,7 @@ class SyncTest(unittest.TestCase):
 
         self.assertEqual([pr["number"] for pr in synced["pullRequests"]], [1, 2])
         self.assertEqual((synced["login"], synced["syncedAt"]), ("ilianusss", "2026-12-08T12:00:00Z"))
-        self.assertEqual(calls[1][1]["search"], "is:pr involves:ilianusss sort:updated-desc")
+        self.assertEqual(calls[1][1]["search"], "is:pr involves:ilianusss sort:created-asc")
 
     def test_asks_only_for_the_pull_requests_updated_since_a_day_before_the_last_sync(self):
         run_query, calls = search_query([[]])
@@ -116,7 +116,7 @@ class SyncTest(unittest.TestCase):
 
         github_sync.sync(cache, run_query, NOW)
 
-        self.assertEqual(calls[-1][1]["search"], "is:pr involves:ilianusss sort:updated-desc updated:>=2026-12-04T08:00:00Z")
+        self.assertEqual(calls[-1][1]["search"], "is:pr involves:ilianusss sort:created-asc updated:>=2026-12-04T08:00:00Z")
 
     def test_replaces_a_cached_pull_request_with_its_fetched_version_and_keeps_the_others(self):
         cached = [

@@ -321,6 +321,8 @@ details.data summary:hover { color: var(--text-primary); }
 .record-link { display: block; color: var(--accent); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
 .record-link:hover { text-decoration: underline; }
 .tile .record-link { margin-bottom: 2px; }
+.repo-link { color: var(--accent); text-decoration: none; }
+.repo-link:hover { text-decoration: underline; }
 
 .picker { position: relative; min-width: 0; max-width: 100%; }
 .picker-button {

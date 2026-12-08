@@ -282,7 +282,9 @@ function rangeText(range) {
 }
 
 function renderHeader(view) {
-  byId("period-label").textContent = `${scopeLabel()}, ${rangeText(view.range)}`;
+  const url = state.part === "code" ? Stats.repoUrl(state.repo) : null;
+  const scope = url ? `<a class="repo-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(scopeLabel())}</a>` : esc(scopeLabel());
+  byId("period-label").innerHTML = `${scope}, ${esc(rangeText(view.range))}`;
 }
 
 function deltaText(current, previous, view) {

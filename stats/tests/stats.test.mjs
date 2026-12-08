@@ -139,6 +139,17 @@ describe("buckets", () => {
   });
 });
 
+describe("repoUrl", () => {
+  it("links a repo to its page on its forge", () => {
+    assert.equal(Stats.repoUrl("gitlab.cri.epita.fr/ing/t17"), "https://gitlab.cri.epita.fr/ing/t17");
+  });
+
+  it("links nothing for all repos or the repos without a forge remote", () => {
+    assert.equal(Stats.repoUrl(Stats.ALL_REPOS), null);
+    assert.equal(Stats.repoUrl(Stats.OTHER_REPOS), null);
+  });
+});
+
 describe("forRepo", () => {
   const items = [{ repo: "github.com/me/app" }, { repo: null }, { repo: "gitlab.com/k/k" }];
 
