@@ -147,6 +147,8 @@ const Stats = (() => {
     return items.filter((item) => item.repo === repo);
   }
 
+  const repoUrl = (repo) => (repo === ALL_REPOS || repo === OTHER_REPOS ? null : `https://${repo}`);
+
   const NO_REPO_CHOICES = Object.freeze({ archived: [], deleted: [] });
   const isKeyList = (value) => Array.isArray(value) && value.every((key) => typeof key === "string");
   const withKey = (keys, key) => (keys.includes(key) ? keys : [...keys, key]);
@@ -295,6 +297,7 @@ const Stats = (() => {
     inPeriod,
     inRange,
     forRepo,
+    repoUrl,
     NO_REPO_CHOICES,
     parseRepoChoices,
     archiveRepo,
