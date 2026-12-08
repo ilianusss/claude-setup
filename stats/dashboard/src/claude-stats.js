@@ -301,8 +301,16 @@ const ClaudeStats = (() => {
     });
   }
 
+  function currentPlanWeek(windows, now) {
+    if (windows.length === 0) return null;
+    const latestEnd = windows[windows.length - 1].end.getTime();
+    const weeksPast = Math.max(0, Math.floor((now - latestEnd) / WEEK_MS) + 1);
+    const end = new Date(latestEnd + weeksPast * WEEK_MS);
+    return { start: new Date(end - WEEK_MS), end };
+  }
+
   function finishedWindows(windows, range, now) {
-    return windows.filter((w) => w.end <= now && Stats.dayKey(w.end) >= range.from && Stats.dayKey(w.end) <= range.to);
+    return windows.filter((w) => w.end <= now && Stats.inPeriod(w.end, range));
   }
 
   function overlapShare(session, from, to) {
@@ -395,6 +403,7 @@ const ClaudeStats = (() => {
     limitPace,
     limitProjection,
     averageWeekCurve,
+    currentPlanWeek,
     finishedWindows,
     planWeeks,
     planSummary,

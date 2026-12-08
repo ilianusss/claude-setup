@@ -338,6 +338,27 @@ describe("planSummary", () => {
   });
 });
 
+describe("currentPlanWeek", () => {
+  const windows = ClaudeStats.limitWindows([limitPoint("2026-11-29T10:00:00+00:00", 90, { resetsAt: PREVIOUS_RESET }), limitPoint("2026-12-01T10:00:00+00:00", 20)]);
+  const bounds = (week) => [week.start.toISOString(), week.end.toISOString()];
+
+  it("runs over the seven days before the latest reset when it is still ahead", () => {
+    assert.deepEqual(bounds(ClaudeStats.currentPlanWeek(windows, new Date("2026-12-04T10:00:00Z"))), ["2026-11-30T05:00:00.000Z", "2026-12-07T05:00:00.000Z"]);
+  });
+
+  it("moves an ended week forward by whole weeks, since the plan resets at the same time each week", () => {
+    assert.deepEqual(bounds(ClaudeStats.currentPlanWeek(windows, new Date("2026-12-20T10:00:00Z"))), ["2026-12-14T05:00:00.000Z", "2026-12-21T05:00:00.000Z"]);
+  });
+
+  it("starts the next week at the very moment of the reset", () => {
+    assert.deepEqual(bounds(ClaudeStats.currentPlanWeek(windows, new Date("2026-12-07T05:00:00Z"))), ["2026-12-07T05:00:00.000Z", "2026-12-14T05:00:00.000Z"]);
+  });
+
+  it("is unknown before the status line has recorded any plan usage", () => {
+    assert.equal(ClaudeStats.currentPlanWeek([], new Date("2026-12-04T10:00:00Z")), null);
+  });
+});
+
 describe("finishedWindows", () => {
   const windowEnding = (resetIso) => ClaudeStats.limitWindows([limitPoint(resetIso, 10, { resetsAt: Date.parse(resetIso) / 1000 })])[0];
 
@@ -345,6 +366,13 @@ describe("finishedWindows", () => {
     const windows = [windowEnding("2026-12-06T23:30:00Z"), windowEnding("2026-12-07T00:30:00Z"), windowEnding("2026-12-09T18:00:00Z")];
     const finished = ClaudeStats.finishedWindows(windows, { from: "2026-12-07", to: "2026-12-13" }, new Date("2026-12-09T12:00:00Z"));
     assert.deepEqual(finished.map((w) => w.end.toISOString()), ["2026-12-07T00:30:00.000Z"]);
+  });
+
+  it("keeps the windows that reset within the exact bounds of a plan week, from its start on", () => {
+    const windows = [windowEnding("2026-12-07T04:00:00Z"), windowEnding("2026-12-07T05:00:00Z")];
+    const range = { from: "2026-12-07", to: "2026-12-14", start: new Date("2026-12-07T05:00:00Z"), end: new Date("2026-12-14T05:00:00Z") };
+    const finished = ClaudeStats.finishedWindows(windows, range, new Date("2026-12-08T12:00:00Z"));
+    assert.deepEqual(finished.map((w) => w.end.toISOString()), ["2026-12-07T05:00:00.000Z"]);
   });
 });
 

@@ -59,6 +59,46 @@ describe("periodRange", () => {
   });
 });
 
+describe("planWeekRange", () => {
+  const week = { start: new Date("2026-12-05T23:00:00Z"), end: new Date("2026-12-12T23:00:00Z") };
+
+  it("runs from reset to reset over the calendar days it touches, and compares it with last week up to the same moment", () => {
+    const now = new Date("2026-12-08T10:00:00Z");
+    assert.deepEqual(Stats.planWeekRange(week, now), {
+      from: "2026-12-05",
+      to: "2026-12-12",
+      start: week.start,
+      end: week.end,
+      previous: { from: "2026-11-28", to: "2026-12-01", start: new Date("2026-11-28T23:00:00Z"), end: new Date("2026-12-01T10:00:00Z") },
+    });
+  });
+
+  it("ends on the day before the reset when the reset falls at midnight", () => {
+    const midnight = { start: new Date("2026-12-07T00:00:00Z"), end: new Date("2026-12-14T00:00:00Z") };
+    assert.equal(Stats.planWeekRange(midnight, new Date("2026-12-08T10:00:00Z")).to, "2026-12-13");
+  });
+});
+
+describe("inRange", () => {
+  const at = (ts) => skill({ ts });
+  const kept = (items, range) => Stats.inRange(items, range).map((item) => item.date.toISOString());
+
+  it("keeps the items of every day of a day range", () => {
+    assert.deepEqual(kept([at("2026-12-06T23:59:00Z"), at("2026-12-07T00:00:00Z"), at("2026-12-13T23:59:00Z"), at("2026-12-14T00:00:00Z")], { from: "2026-12-07", to: "2026-12-13" }), [
+      "2026-12-07T00:00:00.000Z",
+      "2026-12-13T23:59:00.000Z",
+    ]);
+  });
+
+  it("keeps an item at the start of an exact range and drops one at its end", () => {
+    const range = Stats.planWeekRange({ start: new Date("2026-12-05T23:00:00Z"), end: new Date("2026-12-12T23:00:00Z") }, new Date("2026-12-08T10:00:00Z"));
+    assert.deepEqual(kept([at("2026-12-05T22:30:00Z"), at("2026-12-05T23:00:00Z"), at("2026-12-12T22:59:00Z"), at("2026-12-12T23:00:00Z")], range), [
+      "2026-12-05T23:00:00.000Z",
+      "2026-12-12T22:59:00.000Z",
+    ]);
+  });
+});
+
 describe("granularity", () => {
   it("counts per day over a week or a month", () => {
     assert.equal(Stats.granularity("week", Stats.periodRange("week", "2026-12-08", null)), "day");

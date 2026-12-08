@@ -5,8 +5,6 @@ from datetime import datetime, timezone
 
 from store import DATA_DIR, LIMITS_LOG, append, month_log, read_jsonl
 
-WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-
 
 def plan_window(rate_limits, name):
     window = rate_limits.get(name) if isinstance(rate_limits, dict) else None
@@ -53,35 +51,19 @@ def record(data_dir, status, now):
     append(log_dir, now, point)
 
 
-def reset_text(resets_at, tz):
-    moment = datetime.fromtimestamp(resets_at, tz)
-    return f"{WEEKDAYS[moment.weekday()]} {moment:%H:%M}"
-
-
-def plan_text(rate_limits, tz):
-    seven_day = plan_window(rate_limits, "seven_day")
-    if seven_day is None:
-        return ""
-    five_hour = plan_window(rate_limits, "five_hour")
-    session = f"5h {int(five_hour['used_percentage'])}% · " if five_hour else ""
-    return f"Plan: {session}week {int(seven_day['used_percentage'])}%, resets {reset_text(seven_day['resets_at'], tz)}"
-
-
-def status_line(data_dir, raw_stdin, now, tz):
+def record_status(data_dir, raw_stdin, now):
     try:
         status = json.loads(raw_stdin)
     except ValueError:
-        return ""
+        return
     try:
         record(data_dir, status, now)
     except OSError as error:
         print(f"Plan usage not recorded: {error}", file=sys.stderr)
-    return plan_text(status.get("rate_limits") if isinstance(status, dict) else None, tz)
 
 
 def main():
-    now = datetime.now(timezone.utc)
-    print(status_line(DATA_DIR, sys.stdin.read(), now, now.astimezone().tzinfo))
+    record_status(DATA_DIR, sys.stdin.read(), datetime.now(timezone.utc))
 
 
 if __name__ == "__main__":
